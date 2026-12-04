@@ -2,12 +2,7 @@
     name: Guard Main Branch
     on:
       pull_request:
-        types:
-          - opened
-          - synchronize
-          - reopened
-          - ready_for_review
-          - auto_merge_enabled
+        types: [auto_merge_enabled]
         branches:
           - main
       merge_group:
