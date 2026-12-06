@@ -597,6 +597,56 @@ class TestMessageFormatter(unittest.TestCase):
                 )
                 self.assertIn(" " * 36 + "third ", raw)
 
+    def test_styles_inside_joined_emoji_do_not_split_graphemes(self):
+        """A style change inside a joined emoji must not create a boundary."""
+        emoji = "👩\033[31m\u200d🔬\033[0m"
+        wrapped = self.colors._wrap_message_line(emoji * 2, 2)
+        self.assertEqual(
+            [re.sub(r"\x1b\[[0-9;:]*m", "", row) for row in wrapped],
+            ["👩\u200d🔬", "👩\u200d🔬"],
+        )
+        self.assertEqual("".join(wrapped), emoji * 2)
+
+    def test_ansi_prefix_preserves_leading_space_wrapping(self):
+        """Invisible style tokens cannot create an empty first row."""
+        plain = self.colors._wrap_message_line(" abcdef", 3)
+        styled = self.colors._wrap_message_line("\033[31m abcdef\033[0m", 3)
+        self.assertEqual(
+            [re.sub(r"\x1b\[[0-9;:]*m", "", row) for row in styled],
+            plain,
+        )
+        self.assertEqual(plain, [" ab", "cde", "f"])
+
+    def test_boundary_space_retains_its_style_change(self):
+        """Dropping a word separator must retain its following style."""
+        wrapped = self.colors._wrap_message_line("abc\033[31m def", 3)
+        styled = self.colors._isolate_message_styles(wrapped)
+        self.assertTrue(styled[1].startswith("\033[31mdef"))
+
+    def test_repeated_style_output_grows_linearly(self):
+        """Repeated colors must not accumulate in each row's prefix."""
+        rows = self.colors._isolate_message_styles(["\033[31mx"] * 200)
+        self.assertLessEqual(sum(row.count("\033[31m") for row in rows), 400)
+        self.assertTrue(all(len(row) <= 15 for row in rows))
+
+    def test_replaced_colors_and_partial_resets(self):
+        """Carry the effective color and honor selective style resets."""
+        rows = self.colors._isolate_message_styles([
+            "\033[1;31mfirst", "\033[32msecond\033[22m", "third",
+            "\033[39mfourth", "fifth",
+        ])
+        self.assertEqual(rows[2], "\033[32mthird\033[0m")
+        self.assertEqual(rows[4], "fifth")
+
+    def test_extended_colors_and_compound_reset(self):
+        """RGB parameters are one color, not independent SGR commands."""
+        for color in ("38;2;255;0;31", "38;5;196", "38:2::255:0:31"):
+            with self.subTest(color=color):
+                rows = self.colors._isolate_message_styles([
+                    "\033[1mfirst", "\033[0;" + color + "msecond", "third",
+                ])
+                self.assertEqual(rows[2], "\033[" + color + "mthird\033[0m")
+
     def test_narrow_terminal_falls_back_without_truncation(self):
         """Preserve the supplied text when the header leaves no guide space."""
         for columns in (0, 20, 44):
