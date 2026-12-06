@@ -39,6 +39,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Test release branch synchronization
+        run: bash scripts/test-release-staging.sh
+
       - name: Run tests
         run: |
           pytest -v --cov ./src/tests/
