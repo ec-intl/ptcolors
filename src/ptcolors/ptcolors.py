@@ -70,7 +70,23 @@ class PTColors:
             return [line]
 
         # 2. Keep complete grapheme clusters and ANSI codes together.
-        tokens = regex.findall(r"\x1b\[[0-9;:]*m|\X", line)
+        decorated = []
+        pending_style = ""
+        for part in regex.split(r"(\x1b\[[0-9;:]*m)", line):
+            if regex.fullmatch(r"\x1b\[[0-9;:]*m", part):
+                pending_style += part
+            else:
+                for character in part:
+                    decorated.append(pending_style + character)
+                    pending_style = ""
+        tokens = [
+            "".join(decorated[match.start():match.end()])
+            for match in regex.finditer(r"\X", plain)
+        ]
+        if pending_style:
+            tokens.append(pending_style)
+        plain_tokens = [regex.sub(r"\x1b\[[0-9;:]*m", "", token)
+                        for token in tokens]
         widths = [self._text_width(token) for token in tokens]
         if any(width > columns for width in widths):
             return None
@@ -85,20 +101,25 @@ class PTColors:
 
             for index in range(first_index, len(tokens)):
                 if row_width + widths[index] > columns:
-                    if tokens[index] == " ":
+                    if plain_tokens[index] == " " and row_width > 0:
                         last_space = index
                     break
 
                 row_width += widths[index]
                 stop_index = index + 1
-                if tokens[index] == " ":
+                if plain_tokens[index] == " " and row_width > 1:
                     last_space = index
 
             if stop_index == len(tokens):
                 wrapped_lines.append("".join(tokens[first_index:]))
                 break
             if last_space is not None and last_space > first_index:
-                wrapped_lines.append("".join(tokens[first_index:last_space]))
+                boundary_style = "".join(
+                    regex.findall(r"\x1b\[[0-9;:]*m", tokens[last_space])
+                )
+                wrapped_lines.append(
+                    "".join(tokens[first_index:last_space]) + boundary_style
+                )
                 first_index = last_space + 1
             else:
                 wrapped_lines.append("".join(tokens[first_index:stop_index]))
@@ -106,18 +127,58 @@ class PTColors:
 
         return wrapped_lines
 
+    @staticmethod
+    def _update_message_style(active, sequence):
+        """Keep effective SGR attributes instead of replaying their history."""
+        resets = {
+            22: (1, 2), 23: (3, 20), 24: (4,), 25: (5,), 27: (7,),
+            28: (8,), 29: (9,), 39: (30,), 49: (40,), 50: (26,),
+            54: (51,), 55: (53,), 59: (58,), 65: (60,), 75: (73,),
+        }
+        parameters = sequence[2:-1].split(";")
+        index = 0
+        while index < len(parameters):
+            parameter = parameters[index]
+            code = int(parameter.split(":")[0] or "0")
+            index += 1
+            if code == 0:
+                active.clear()
+                continue
+            if code in resets:
+                for key in resets[code]:
+                    active.pop(key, None)
+                continue
+            key = code
+            if code in (38, 48, 58):
+                key = {38: 30, 48: 40, 58: 58}[code]
+                if ":" not in parameter and index < len(parameters):
+                    mode = parameters[index]
+                    count = {"5": 2, "2": 4}.get(mode, 1)
+                    parameter += ";" + ";".join(
+                        parameters[index:index + count]
+                    )
+                    index += count
+            elif 30 <= code <= 37 or 90 <= code <= 97:
+                key = 30
+            elif 40 <= code <= 47 or 100 <= code <= 107:
+                key = 40
+            elif 10 <= code <= 19:
+                key = 10
+            elif 60 <= code <= 64:
+                key = 60
+            elif code in (6, 21, 52, 74):
+                key = {6: 5, 21: 4, 52: 51, 74: 73}[code]
+            active[key] = "\033[" + parameter + "m"
+
     def _isolate_message_styles(self, lines):
         """Reset styles before each guide and restore them on the next row."""
-        active_style = ""
+        active_style = {}
         styled_lines = []
 
         for line in lines:
-            opening_style = active_style
+            opening_style = "".join(active_style.values())
             for sequence in regex.findall(r"\x1b\[[0-9;:]*m", line):
-                if sequence in ("\033[0m", "\033[m"):
-                    active_style = ""
-                else:
-                    active_style += sequence
+                self._update_message_style(active_style, sequence)
 
             closing_style = self.ENDC if active_style else ""
             styled_lines.append(opening_style + line + closing_style)
