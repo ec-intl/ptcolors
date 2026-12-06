@@ -11,8 +11,20 @@ git diff --quiet "$release_sha" origin/staging
 test "$(git ls-tree "$release_sha" VERSION | cut -d' ' -f1)" = 100644
 version=$(git show "$release_sha:VERSION")
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+# A separate assignment preserves lookup failures instead of treating them as absence.
+tag_refs=$(git ls-remote --tags origin "refs/tags/v$version" "refs/tags/v$version^{}")
 if [[ "$mode" == --unpublished ]]; then
   test "$(git rev-parse HEAD)" = "$release_sha"
-  # Query the remote, including annotated tags, rather than trust cached tags.
-  test -z "$(git ls-remote --tags origin "refs/tags/v$version" "refs/tags/v$version^{}")"
+  test -z "$tag_refs"
+else
+  # Annotated tags identify the commit through their peeled ref.
+  tag_sha=""
+  peeled_sha=""
+  while read -r sha ref; do
+    case "$ref" in
+      "refs/tags/v$version") tag_sha="$sha" ;;
+      "refs/tags/v$version^{}") peeled_sha="$sha" ;;
+    esac
+  done <<< "$tag_refs"
+  test -z "$tag_refs" || test "${peeled_sha:-$tag_sha}" = "$release_sha"
 fi

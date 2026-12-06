@@ -8,7 +8,11 @@ printf 'VERSION\n.eci/runtime\n' > "$fixture/manifest"
 export ECI_RELEASE_MANIFEST="$fixture/manifest"
 export GIT_AUTHOR_NAME='Release test' GIT_COMMITTER_NAME='Release test'
 export GIT_AUTHOR_EMAIL='test@example.invalid' GIT_COMMITTER_EMAIL='test@example.invalid'
-for scenario in identical missing-major new-content stale-main concurrent-staging concurrent-production concurrent-major synchronized-staging synchronized-production synchronized-major concurrent-reset; do
+original_path="$PATH"
+ECI_TEST_GIT="$(command -v git)"
+export ECI_TEST_GIT
+for scenario in identical missing-major new-content stale-main concurrent-staging concurrent-production concurrent-major synchronized-staging synchronized-production synchronized-major concurrent-reset tag-query-failure tag-conflict-lightweight tag-conflict-annotated tag-match-lightweight tag-match-annotated; do
+  export PATH="$original_path"
   remote="$fixture/$scenario.git"
   work="$fixture/$scenario"
   git init --bare -q "$remote"
@@ -87,7 +91,29 @@ if test -f "%s"; then git --git-dir="%s" update-ref refs/heads/staging %s; else 
     fi
     chmod +x .git/hooks/pre-push
   fi
-  if [[ "$scenario" == new-content || "$scenario" == stale-main ]]; then
+  if [[ "$scenario" == tag-query-failure ]]; then
+    mkdir "$work/bin"
+    cat > "$work/bin/git" <<'GIT_WRAPPER'
+#!/usr/bin/env bash
+if [[ "${1:-}" == ls-remote && "${2:-}" == --tags ]]; then
+  echo 'Simulated remote tag query failure' >&2
+  exit 42
+fi
+exec "$ECI_TEST_GIT" "$@"
+GIT_WRAPPER
+    chmod +x "$work/bin/git"
+    export PATH="$work/bin:$PATH"
+  elif [[ "$scenario" == tag-conflict-* || "$scenario" == tag-match-* ]]; then
+    tag_target="$released"
+    [[ "$scenario" != tag-conflict-* ]] || tag_target="$base"
+    if [[ "$scenario" == *-annotated ]]; then
+      git tag -a v1.5.0 "$tag_target" -m release
+    else
+      git tag v1.5.0 "$tag_target"
+    fi
+    git push -q origin refs/tags/v1.5.0
+  fi
+  if [[ "$scenario" == new-content || "$scenario" == stale-main || "$scenario" == tag-* ]]; then
     if bash "$script_dir/check-release-candidate.sh" "$released" --unpublished && touch "$work/uploaded"; then
       exit 1
     fi
@@ -105,7 +131,7 @@ if test -f "%s"; then git --git-dir="%s" update-ref refs/heads/staging %s; else 
     git --git-dir="$remote" update-ref -d refs/tags/v1.5.0
   fi
   if bash "$script_dir/sync-release-branches.sh" "$released"; then
-    [[ "$scenario" == identical || "$scenario" == missing-major ]]
+    [[ "$scenario" == identical || "$scenario" == missing-major || "$scenario" == tag-match-* ]]
     expected="$released"
     production=$(git --git-dir="$remote" rev-parse production)
     major="$production"
@@ -119,7 +145,7 @@ if test -f "%s"; then git --git-dir="%s" update-ref refs/heads/staging %s; else 
     git diff --exit-code "$production" "$retried"
     production="$retried"; major="$retried"
   else
-    [[ "$scenario" != identical && "$scenario" != missing-major ]]
+    [[ "$scenario" != identical && "$scenario" != missing-major && "$scenario" != tag-match-* ]]
     expected="$staged"
     if [[ "$scenario" == concurrent-reset ]]; then
       production=$(git --git-dir="$remote" rev-parse production)
