@@ -4,22 +4,12 @@ Package uploads reject existing filenames rather than assuming they contain the
 same build. If upload succeeds but a later release job fails, rerun only failed
 jobs in that same workflow run; do not rerun the successful upload job.
 
-## Public release automation correction — 2026-11-26
+## Release workflow
 
-Release publishing now runs locally using the built-in GitHub token, after any
-existing deployment job succeeds. It verifies the current main commit matches
-staging's tree and refuses to reuse a version tag from another commit. GitHub
-generates release notes from repository history. No internal workflow access or
-RPAT is needed for this release job.
-
-The separate release-log workflow is removed: generated release notes replace
-its bookkeeping. Existing log files remain as history. This job does not rewrite
-main/staging, delete feature branches, or update a production branch. Existing
-package deployment steps are preserved. Validate hosted checks before promotion;
-publication is a separate outcome to verify after merge.
-
-The earlier preparation records below are historical; their shared-template and
-RPAT prerequisites are superseded for these two workflows.
+After an optional PyPI upload, branch publication uses the built-in GitHub
+token to update `production` and `v1` and synchronize `staging`. The final
+GitHub release job runs only after branch publication succeeds. The earlier
+release-log files are historical.
 
 Prepared from staging for human review on 2026-11-19. No tag, release, or deployment has been published.
 
@@ -39,7 +29,14 @@ These candidate notes are prepared on the release branch for review before promo
 
 ## Promotion
 
-Review and merge the release-preparation PR into staging first, then review staging → main. Keep auto-merge disabled. Release/CD jobs may publish packages, update production branches, and build/push images after promotion.
+Honor any explicit release hold. Confirm that the publishing identity can
+update the three branches under their effective rules before approving the
+release candidate, because a package upload can happen before those writes.
+
+Enable auto-merge only when the owner authorizes the exact staging-to-main
+candidate to merge after its required checks pass. Enabling it starts PR
+validation and can send the candidate through the merge queue; it is not a
+check-only preview. Verify publication separately after merge.
 
 A rerun does not count a draft GitHub release as published. Review any existing
 draft before retrying publication.
