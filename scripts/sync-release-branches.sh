@@ -4,10 +4,8 @@ set -euo pipefail
 release_sha="${1:?Missing released main SHA}"
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 manifest="${ECI_RELEASE_MANIFEST:-$script_dir/release-files.txt}"
-git fetch origin main staging
-test "$(git rev-parse origin/main)" = "$release_sha"
+bash "$script_dir/check-release-candidate.sh" "$release_sha"
 staging_sha="$(git rev-parse origin/staging)"
-git diff --quiet "$release_sha" "$staging_sha"
 version=$(git show "$release_sha:VERSION")
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 major="v${version%%.*}"
@@ -35,11 +33,16 @@ if [[ -n "$production_sha" ]]; then
   git fetch origin "$production_sha"
   parents=(-p "$production_sha")
 fi
-if [[ -n "$production_sha" && "$(git rev-parse "$production_sha^{tree}")" == "$distribution_tree" ]]; then
-  distribution_sha="$production_sha"
-else
-  distribution_sha=$(git -c user.name='Elizabeth R.' -c user.email=eci-robot@ec-intl.com \
-    commit-tree "$distribution_tree" "${parents[@]}" -m "production update for v$version")
+# Git omits unchanged refs from an atomic push, including their lease checks.
+# Always create a distribution commit so both publication refs participate.
+distribution_sha=$(git -c user.name='Elizabeth R.' -c user.email=eci-robot@ec-intl.com \
+  commit-tree "$distribution_tree" "${parents[@]}" -m "production update for v$version")
+staging_target="$release_sha"
+if [[ "$staging_sha" == "$release_sha" ]]; then
+  # An identical-tree marker makes staging participate in the transaction too.
+  # Afterwards an exact lease restores staging to main without losing new work.
+  staging_target=$(git -c user.name='Elizabeth R.' -c user.email=eci-robot@ec-intl.com \
+    commit-tree "$release_sha^{tree}" -p "$release_sha" -m "release synchronization for v$version")
 fi
 git push --atomic origin \
   --force-with-lease="refs/heads/production:$production_sha" \
@@ -47,7 +50,11 @@ git push --atomic origin \
   --force-with-lease="refs/heads/staging:$staging_sha" \
   "$distribution_sha:refs/heads/production" \
   "$distribution_sha:refs/heads/$major" \
-  "$release_sha:refs/heads/staging"
+  "$staging_target:refs/heads/staging"
+if [[ "$staging_target" != "$release_sha" ]]; then
+  git push origin --force-with-lease="refs/heads/staging:$staging_target" \
+    "$release_sha:refs/heads/staging"
+fi
 for branch in production "$major"; do
   test "$(git ls-remote --heads origin "refs/heads/$branch" | cut -f1)" = "$distribution_sha"
 done
