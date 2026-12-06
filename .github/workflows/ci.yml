@@ -40,7 +40,9 @@ jobs:
           pip install -r requirements.txt
 
       - name: Test release branch synchronization
-        run: bash scripts/test-release-staging.sh
+        run: |
+          bash scripts/test-release-staging.sh
+          bash scripts/test-publish-github-release.sh
 
       - name: Run tests
         run: |

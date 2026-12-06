@@ -103,13 +103,4 @@
               version=$(cat VERSION)
               [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
               tag="v$version"
-              if git show-ref --verify --quiet "refs/tags/$tag"; then
-                # Never reuse a version that points at a different commit.
-                test "$(git rev-parse "$tag^{commit}")" = "$GITHUB_SHA"
-                if gh release view "$tag" >/dev/null 2>&1; then
-                  echo "Release $tag already exists at this commit."
-                  exit 0
-                fi
-              fi
-              gh release create "$tag" --target "$GITHUB_SHA" \
-                --title "$tag" --generate-notes
+              bash scripts/publish-github-release.sh "$tag" "$GITHUB_SHA"

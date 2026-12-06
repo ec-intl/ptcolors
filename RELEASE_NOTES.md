@@ -36,3 +36,6 @@ These candidate notes are prepared on the release branch for review before promo
 ## Promotion
 
 Review and merge the release-preparation PR into staging first, then review staging → main. Keep auto-merge disabled. Release/CD jobs may publish packages, update production branches, and build/push images after promotion.
+
+A rerun does not count a draft GitHub release as published. Review any existing
+draft before retrying publication.
