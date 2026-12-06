@@ -1,0 +1,8 @@
+LICENSE
+README.md
+VERSION
+setup.py
+MANIFEST.in
+requirements
+requirements.txt
+src

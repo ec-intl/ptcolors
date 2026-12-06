@@ -8,7 +8,7 @@
       checks: write
     concurrency:
       group: production
-      cancel-in-progress: true
+      cancel-in-progress: false
     on:
       push:
         branches: [main]
@@ -20,6 +20,11 @@
         steps:
           - name: Check out the code
             uses: actions/checkout@v7
+
+          - name: Require publication credential
+            env:
+              RELEASE_TOKEN: ${{ secrets.RPAT }}
+            run: test -n "$RELEASE_TOKEN"
 
           - name: Set up Python
             uses: actions/setup-python@v7
@@ -60,9 +65,23 @@
           - name: Done
             run: echo "🎉 Deployment complete!"
 
+      publication:
+        needs: deployment
+        runs-on: ubuntu-latest
+        environment: production
+        permissions:
+          contents: write
+        steps:
+          - uses: actions/checkout@v7
+            with:
+              fetch-depth: 0
+              token: ${{ secrets.RPAT }}
+          - name: Publish distribution branches and synchronize staging
+            run: bash scripts/sync-release-branches.sh "$GITHUB_SHA"
+
       release-tasks:
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip ci]') }}
-        needs: deployment
+        needs: publication
         runs-on: ubuntu-latest
         permissions:
           contents: write
