@@ -2,8 +2,7 @@
     name: Guard Main Branch
     on:
       pull_request:
-        types:
-          - auto_merge_enabled
+        types: [auto_merge_enabled]
         branches:
           - main
       merge_group:

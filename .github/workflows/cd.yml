@@ -8,7 +8,7 @@
       checks: write
     concurrency:
       group: production
-      cancel-in-progress: true
+      cancel-in-progress: false
     on:
       push:
         branches: [main]
@@ -20,6 +20,8 @@
         steps:
           - name: Check out the code
             uses: actions/checkout@v7
+            with:
+              fetch-depth: 0
 
           - name: Set up Python
             uses: actions/setup-python@v7
@@ -51,6 +53,10 @@
           - name: Check built distributions
             run: python -m twine check dist/*
 
+          - name: Verify unpublished release candidate
+            if: ${{ vars.DEPLOY_TO_PYPI == 'yes' }}
+            run: bash scripts/check-release-candidate.sh "$GITHUB_SHA" --unpublished
+
           - name: Upload to PyPI
             if: ${{ vars.DEPLOY_TO_PYPI == 'yes' }}
             env:
@@ -59,3 +65,52 @@
 
           - name: Done
             run: echo "🎉 Deployment complete!"
+
+      publication:
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        needs: deployment
+        runs-on: ubuntu-latest
+        environment: release-branches
+        permissions:
+          contents: read
+        steps:
+          - name: Create release branch token
+            id: release-app
+            uses: actions/create-github-app-token@v3
+            with:
+              client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+              private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+              owner: ${{ github.repository_owner }}
+              repositories: ${{ github.event.repository.name }}
+              permission-contents: write
+          - uses: actions/checkout@v7
+            with:
+              fetch-depth: 0
+              token: ${{ steps.release-app.outputs.token }}
+          - name: Publish distribution branches and synchronize staging
+            run: bash scripts/sync-release-branches.sh "$GITHUB_SHA"
+
+      release-tasks:
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip ci]') }}
+        needs: publication
+        runs-on: ubuntu-latest
+        permissions:
+          contents: write
+        steps:
+          - uses: actions/checkout@v7
+            with:
+              fetch-depth: 0
+          - name: Publish the reviewed main commit
+            env:
+              GH_TOKEN: ${{ github.token }}
+              GH_REPO: ${{ github.repository }}
+            shell: bash
+            run: |
+              set -euo pipefail
+              git fetch origin main staging --tags
+              test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+              test "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse 'origin/staging^{tree}')"
+              version=$(cat VERSION)
+              [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+              tag="v$version"
+              bash scripts/publish-github-release.sh "$tag" "$GITHUB_SHA"

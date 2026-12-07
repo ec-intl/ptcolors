@@ -1,0 +1,7 @@
+LICENSE
+README.md
+VERSION
+setup.py
+MANIFEST.in
+requirements/production.txt
+src/ptcolors

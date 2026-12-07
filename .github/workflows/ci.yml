@@ -2,8 +2,7 @@ name: Continuous-Integration
 
 on:
   pull_request:
-    types:
-      - auto_merge_enabled
+    types: [auto_merge_enabled]
     branches:
       - staging
   merge_group:
@@ -34,6 +33,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+
+      - name: Test release branch synchronization
+        run: |
+          bash scripts/test-release-staging.sh
+          bash scripts/test-publish-github-release.sh
 
       - name: Run tests
         run: |
