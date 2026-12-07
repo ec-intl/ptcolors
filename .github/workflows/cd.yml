@@ -67,16 +67,26 @@
             run: echo "🎉 Deployment complete!"
 
       publication:
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         needs: deployment
         runs-on: ubuntu-latest
-        environment: production
+        environment: release-branches
         permissions:
-          contents: write
+          contents: read
         steps:
+          - name: Create release branch token
+            id: release-app
+            uses: actions/create-github-app-token@v3
+            with:
+              client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+              private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+              owner: ${{ github.repository_owner }}
+              repositories: ${{ github.event.repository.name }}
+              permission-contents: write
           - uses: actions/checkout@v7
             with:
               fetch-depth: 0
-              token: ${{ github.token }}
+              token: ${{ steps.release-app.outputs.token }}
           - name: Publish distribution branches and synchronize staging
             run: bash scripts/sync-release-branches.sh "$GITHUB_SHA"
 
