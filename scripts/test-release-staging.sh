@@ -2,6 +2,7 @@
 # Exercise real Git refs, including a staging update during the push.
 set -euo pipefail
 script_dir="$(cd "$(dirname "$0")" && pwd)"
+python3 "$script_dir/test-release-app.py"
 fixture="$(mktemp -d)"
 trap 'rm -rf "$fixture"' EXIT
 printf 'VERSION\n.eci/runtime\n' > "$fixture/manifest"
