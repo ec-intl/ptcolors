@@ -34,8 +34,16 @@ class PTColors:
     FAIL = "\033[91m"
     ENDC = "\033[0m"
 
-    def __init__(self):
-        """Initialize PTColors class."""
+    def __init__(self, *, stream=None):
+        """Write messages to the caller's stream or the current stdout.
+
+        :param io.TextIOBase stream: The caller owns and closes this text stream.
+            Leave it unset to use the current standard output at each call.
+        :returns: None.
+        :rtype: None
+        """
+        # 1. Retain the destination without taking ownership of its handle.
+        self.stream = stream
         self.timestamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     @staticmethod
@@ -50,11 +58,19 @@ class PTColors:
         return width
 
     @staticmethod
-    def _output_columns():
-        """Return stdout's terminal width, leaving other streams unbounded."""
+    def _output_columns(stream=None):
+        """Measure the terminal attached to the destination.
+
+        :param io.TextIOBase stream: The output stream or None for stdout.
+        :returns: The width in columns or None for an unavailable terminal.
+        :rtype: int or None
+        """
+        # 1. Query the destination descriptor only for a terminal.
+        if stream is None:
+            stream = sys.stdout
         try:
-            if sys.stdout.isatty():
-                return os.get_terminal_size(sys.stdout.fileno()).columns
+            if stream.isatty():
+                return os.get_terminal_size(stream.fileno()).columns
         except (AttributeError, OSError, ValueError):
             pass
 
@@ -290,10 +306,13 @@ class PTColors:
         may still wrap naturally. Resizing after printing does not reformat
         earlier output.
 
-        :param msg: Message text or a list of message strings.
-        :type msg: str or list of str
-        :param str typ: Header label.
-        :param color: Optional ANSI color for the header and grouping guide.
+        :param str|list[str] msg: The message or its individual lines.
+        :param str typ: The header label.
+        :param str color: The optional ANSI color for the header and guide.
+        :returns: None.
+        :rtype: None
+        :raises OSError: The destination rejects the write.
+        :raises ValueError: The caller closed the stream.
 
         Example:
 
@@ -307,10 +326,15 @@ class PTColors:
             )
         """
         self.timestamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        # 1. Wrap multiline text to the width of the selected terminal.
         formatted_message = self._format_message(
-            msg, typ, color, self.timestamp, columns=self._output_columns()
+            msg, typ, color, self.timestamp, columns=self._output_columns(self.stream)
         )
-        print(formatted_message)
+        # 2. Let print resolve stdout at write time unless the caller chose a stream.
+        if self.stream is None:
+            print(formatted_message)
+        else:
+            print(formatted_message, file=self.stream)
 
     def headermsg(self, msg):
         """Print header message.
