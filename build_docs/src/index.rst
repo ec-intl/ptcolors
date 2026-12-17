@@ -21,6 +21,17 @@
 
 With **ptcolors**, you can apply a wide range of colors and styles to your terminal text, making it more engaging and visually appealing. It's perfect for developers who want to add a splash of color to their terminal without dealing with the complexities of **ANSI** escape codes.
 
+Terminal output
+---------------
+
+Run ``python -m ptcolors --stream stderr warn "Low disk space"`` to send a
+diagnostic to stderr. Choose ``info``, ``ok``, ``warn``, ``fail``, ``header`` or ``notice``.
+Use ``--`` before the level when the message starts with a dash.
+
+In Python, pass a writable text stream to ``PTColors(stream=sys.stderr)``.
+The caller closes the stream. Without a stream, each call uses the current
+stdout. A failure label does not change the exit status.
+
 Julia Version
 -------------
 
