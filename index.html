@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Julia Version &#8212; ptcolors 0.1.0 documentation</title>
+    <title>Terminal output &#8212; ptcolors 0.1.0 documentation</title>
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
     <link rel="stylesheet" type="text/css" href="_static/cloud.css?v=f9ae72be" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Noticia+Text:400,i,b,bi|Open+Sans:400,i,b,bi|Roboto+Mono:400,i,b,bi&amp;display=swap" type="text/css" />
@@ -53,7 +53,7 @@
              accesskey="N">next</a> &nbsp; &nbsp;</li>
     <li><a href="#">ptcolors 0.1.0 documentation</a> &#187;</li>
 
-        <li class="nav-item nav-item-this"><a href="">Julia Version</a></li> 
+        <li class="nav-item nav-item-this"><a href="">Terminal output</a></li> 
       </ul>
     </div>
     </div>
@@ -75,6 +75,15 @@
     <span style="color:blue;">s</span> Documentation!
 </h1><p><strong>ptcolors</strong> is a lightweight Python package designed to add vibrant, customizable colors to your terminal output with minimal effort. Whether you’re building command-line applications, scripts, or simply want to enhance the readability of your terminal messages, <strong>ptcolors</strong> provides an easy-to-use interface to bring your text to life.</p>
 <p>With <strong>ptcolors</strong>, you can apply a wide range of colors and styles to your terminal text, making it more engaging and visually appealing. It’s perfect for developers who want to add a splash of color to their terminal without dealing with the complexities of <strong>ANSI</strong> escape codes.</p>
+<section id="terminal-output">
+<h1>Terminal output<a class="headerlink" href="#terminal-output" title="Link to this heading">¶</a></h1>
+<p>Run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">ptcolors</span> <span class="pre">--stream</span> <span class="pre">stderr</span> <span class="pre">warn</span> <span class="pre">&quot;Low</span> <span class="pre">disk</span> <span class="pre">space&quot;</span></code> to send a
+diagnostic to stderr. Choose <code class="docutils literal notranslate"><span class="pre">info</span></code>, <code class="docutils literal notranslate"><span class="pre">ok</span></code>, <code class="docutils literal notranslate"><span class="pre">warn</span></code>, <code class="docutils literal notranslate"><span class="pre">fail</span></code>, <code class="docutils literal notranslate"><span class="pre">header</span></code> or <code class="docutils literal notranslate"><span class="pre">notice</span></code>.
+Use <code class="docutils literal notranslate"><span class="pre">--</span></code> before the level when the message starts with a dash.</p>
+<p>In Python, pass a writable text stream to <code class="docutils literal notranslate"><span class="pre">PTColors(stream=sys.stderr)</span></code>.
+The caller closes the stream. Without a stream, each call uses the current
+stdout. A failure label does not change the exit status.</p>
+</section>
 <section id="julia-version">
 <h1>Julia Version<a class="headerlink" href="#julia-version" title="Link to this heading">¶</a></h1>
 <p>Looking for the Julia package? See <a class="reference external" href="https://github.com/ec-intl/PTColors.jl">PTColors.jl</a>, ECI’s related Julia package for color-coded, timestamped terminal messages.</p>
@@ -203,7 +212,8 @@ terminal. Resizing after printing does not reformat earlier messages.</p>
         <div class="sphinxsidebarwrapper"><div class="sphinx-toc sphinxlocaltoc">
     <h3><a href="#">Page contents</a></h3>
     <ul>
-<li><a class="reference internal" href="#">Julia Version</a></li>
+<li><a class="reference internal" href="#">Terminal output</a></li>
+<li><a class="reference internal" href="#julia-version">Julia Version</a></li>
 <li><a class="reference internal" href="#examples">Examples</a></li>
 <li><a class="reference internal" href="#custom-headers-and-multiline-messages">Custom headers and multiline messages</a><ul>
 <li><a class="reference internal" href="#indices-and-tables">Indices and tables</a></li>
@@ -271,7 +281,7 @@ terminal. Resizing after printing does not reformat earlier messages.</p>
              >next</a> &nbsp; &nbsp;</li>
     <li><a href="#">ptcolors 0.1.0 documentation</a> &#187;</li>
 
-        <li class="nav-item nav-item-this"><a href="">Julia Version</a></li> 
+        <li class="nav-item nav-item-this"><a href="">Terminal output</a></li> 
       </ul>
     </div>
     </div>
