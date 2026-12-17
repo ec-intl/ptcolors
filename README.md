@@ -16,6 +16,13 @@
 
 With `ptcolors`, you can apply a wide range of colors and styles to your terminal text, making it more engaging and visually appealing. It's perfect for developers who want to add a splash of color to their terminal without dealing with the complexities of ANSI escape codes.
 
+## Terminal output
+
+Use `python -m ptcolors --stream stderr info "Ready"` for a diagnostic.
+Choose `info`, `ok`, `warn`, `fail`, `header` or `notice`. The default stream is stdout.
+In Python, use `PTColors(stream=sys.stderr)` to keep stdout available for data.
+The caller owns the stream. The message level controls formatting only.
+
 ## Julia Version
 
 Looking for the Julia package? See [PTColors.jl](https://github.com/ec-intl/PTColors.jl), ECI’s related Julia package for color-coded, timestamped terminal messages.
