@@ -93,6 +93,42 @@ class TestPTColors(unittest.TestCase):
         ) as status:
             self.assertFalse(status)
 
+    def test_strict_callback(self):
+        """Pass only application arguments to a strict callback."""
+        # 1. A bound method with no parameters mirrors server startup.
+        calls = []
+        with self.colors.messages(
+            "start", "done", "failed", calls.clear, Exception=RuntimeError
+        ) as status:
+            self.assertEqual(status, 0)
+
+        # 2. Preserve both positional and named application arguments.
+        callback = Mock()
+        with self.colors.messages(
+            "start", "done", "failed", callback, "item", key="value",
+            Exception=RuntimeError,
+        ):
+            callback.assert_called_once_with("item", key="value")
+
+    def test_body_exception(self):
+        """Propagate a body error even when its type matches the filter."""
+        # 1. Only callback errors should become a failure status.
+        with self.assertRaisesRegex(RuntimeError, "body failure"):
+            with self.colors.messages(
+                "start", "done", "failed", list, Exception=RuntimeError
+            ):
+                raise RuntimeError("body failure")
+
+    def test_unexpected_callback_exception(self):
+        """Propagate callback errors outside the selected exception type."""
+        # 1. A narrow filter must leave unrelated failures visible.
+        with self.assertRaises(RuntimeError):
+            with self.colors.messages(
+                "start", "done", "failed", self.problem_function,
+                Exception=ValueError,
+            ):
+                self.fail("The callback must fail before entry")
+
     def test_context_manager_no_args(self):
         """Test the context manager with no args."""
         with self.colors.messages(
