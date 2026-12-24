@@ -387,13 +387,16 @@ class PTColors:
         """Context manager that prints messages and runs a callback.
 
         :param str info_msg: Info message to be printed on entry.
-        :param str success_msg: Success message to be printed on exit if the
+        :param str success_msg: Success message to print if the
             callback succeeds.
-        :param str failure_msg: Failure message to be printed on exit if the
+        :param str failure_msg: Failure message to print if the
             callback fails.
         :param callable callback: Callback function to be run in the context.
-        :param args: Positional arguments for the callback.
-        :param kwargs: Keyword arguments with expected Exception.
+        :param tuple args: Positional arguments for the callback.
+        :param dict kwargs: Callback keywords. The reserved Exception key
+            selects which callback errors produce a failure status.
+        :yields: Zero on success or one for a handled callback error.
+        :rtype: int
 
         To use this context manager, you can do the following:
 
@@ -412,13 +415,18 @@ class PTColors:
                     else:
                         # Do something if the callback succeeds
         """
-        exception = kwargs.get("Exception", Exception)
+        # 1. Reserve the error filter for the context manager.
+        exception = kwargs.pop("Exception", Exception)
+        self.infomsg(info_msg)
         try:
-            self.infomsg(info_msg)
             callback(*args, **kwargs)
-            self.okmsg(success_msg)
-            yield 0
-        except exception as e:
+        except exception as error:
             self.failmsg(failure_msg)
-            self.failmsg(str(e))
-            yield 1
+            self.failmsg(str(error))
+            status = 1
+        else:
+            self.okmsg(success_msg)
+            status = 0
+
+        # 2. Yield once so errors in the caller's block propagate unchanged.
+        yield status
