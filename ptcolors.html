@@ -221,14 +221,21 @@ earlier output.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>info_msg</strong> (<em>str</em>) – Info message to be printed on entry.</p></li>
-<li><p><strong>success_msg</strong> (<em>str</em>) – Success message to be printed on exit if the
+<li><p><strong>success_msg</strong> (<em>str</em>) – Success message to print if the
 callback succeeds.</p></li>
-<li><p><strong>failure_msg</strong> (<em>str</em>) – Failure message to be printed on exit if the
+<li><p><strong>failure_msg</strong> (<em>str</em>) – Failure message to print if the
 callback fails.</p></li>
 <li><p><strong>callback</strong> (<em>callable</em>) – Callback function to be run in the context.</p></li>
-<li><p><strong>args</strong> – Positional arguments for the callback.</p></li>
-<li><p><strong>kwargs</strong> – Keyword arguments with expected Exception.</p></li>
+<li><p><strong>args</strong> (<em>tuple</em>) – Positional arguments for the callback.</p></li>
+<li><p><strong>kwargs</strong> (<em>dict</em>) – Callback keywords. The reserved Exception key
+selects which callback errors produce a failure status.</p></li>
 </ul>
+</dd>
+<dt class="field-even">Yields<span class="colon">:</span></dt>
+<dd class="field-even"><p>Zero on success or one for a handled callback error.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>int</p>
 </dd>
 </dl>
 <p>To use this context manager, you can do the following:</p>
